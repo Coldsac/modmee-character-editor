@@ -1586,9 +1586,8 @@ LRESULT CALLBACK cc_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         w.hover_row = -1, w.rehover = true;  // the row under it moves away: no lit row until the list settles
         const CcLay L = su_lay();
         const int notch = static_cast<short>(HIWORD(wp)) > 0 ? -1 : 1;  // wheel down: the next one
-        if (pt.x >= L.hx0)
-            cc_ev(22, 0, static_cast<short>(HIWORD(wp)) / 120.f);  // over the character: nearer / further
-        else if (pt.x < su_rail_w()) {  // over the categories (ui1 snap 2b: the rail at the left edge): the one before / after
+        const bool on_strip = L.strip && pt.y >= L.tab_y && pt.y < L.tab_y + L.tabh && pt.x >= L.inset;
+        auto next_group = [&] {
             std::vector<int> tops;
             for (int i = 0; i < static_cast<int>(w.v.tabs.size()); ++i)
                 if (!su_is_sub(w.v.tabs[i]))
@@ -1597,6 +1596,13 @@ LRESULT CALLBACK cc_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
             const auto it = std::find(tops.begin(), tops.end(), g);
             if (!tops.empty() && it != tops.end())
                 cc_ev(1, tops[(static_cast<int>(it - tops.begin()) + notch + static_cast<int>(tops.size())) % tops.size()]);
+        };
+        if (on_strip)
+            next_group();  // ui3: over the top group row
+        else if (pt.x >= L.hx0)
+            cc_ev(22, 0, static_cast<short>(HIWORD(wp)) / 120.f);  // over the character: nearer / further
+        else if (!L.strip && pt.x < su_rail_w()) {  // over the categories (ui1 snap 2b: the rail at the left edge): the one before / after
+            next_group();
         } else if (!w.v.kinds.empty() && pt.y >= L.kind_y && pt.y < L.kind_y + cc_px(30)) {  // over the kinds: the kind before / after
             const int nk = static_cast<int>(w.v.kinds.size());
             cc_ev(24, (std::max(w.v.kind, 0) + notch + nk) % nk);
@@ -1881,7 +1887,8 @@ LRESULT CALLBACK cc_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
                 cc_ev(4, row, -1.f);
             else {
                 cc_ev(6, row);
-                if (y >= ry + cc_px(34)) {  // on the bar: the knob follows the mouse
+                // ui3 thin strip: the whole row is the slider (the mockup has no separate bar); shop-ui: the bar under the name
+                if (y >= ry + (w.v.ui3 ? 0 : cc_px(34))) {
                     w.drag = row;
                     w.slider=CcEv{editor_input::Slider,row};
                     w.slider.bind(w.v);

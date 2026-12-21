@@ -1641,8 +1641,8 @@ struct Config {
     uint64_t head_model = 0;      // "Head from": the head side of the look comes from this second person (0 = off)
     bool pad = true;              // the editor works with a pad (creator.inc cc_pad_*)
     std::string pad_open = "RB+RIGHT";  // the pad buttons that open and close the editor together ("off": none)
-    // overhaul 12-19 (owner: "complete UI/UX overhaul", "make the options streamlined"): the grouped rail, one header status,
-    // the short top bar with its More fold, one back chain (Esc / B) and the pad's Y / L3 / View. "ui3=0": the 0.40 layout.
+    // overhaul 12-19 (owner: "complete UI/UX overhaul", "make the options streamlined"): the seven groups on one thin
+    // top row, a glass panel of large rows, one back chain (Esc / B) and the pad's Y / L3 / View. "ui3=0": the 0.40 layout.
     bool ui3 = true;
     // the editor's menu language (creator.inc ui_lang_*): a code with a plugins/modmee_language.<code>.tsv
     // next to the plugin, "en" for the built-in English text, "file" for the older plugins/modmee_language.tsv

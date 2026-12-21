@@ -16,7 +16,19 @@ static int pages_one(const std::filesystem::path& file,int W,int H,unsigned& ver
     int t0=v.tab;while(t0>0&&su_is_sub(v.tabs[t0]))--t0;
     int subs=0;for(int j=t0+1;j<int(v.tabs.size())&&su_is_sub(v.tabs[j]);++j)++subs;
     int n[12]={};for(auto& b:g_suh.boxes)if(b.kind>=0&&b.kind<12)++n[b.kind];
-    int subchips=0;for(auto& b:g_suh.boxes)subchips+=b.kind==1&&b.x0>0;  // drawn: the group's strip (the rail stands at x 0)
+    const CcLay lay=su_lay();
+    int subchips=0,strip_groups=0;
+    for(auto& b:g_suh.boxes) {  // ui3: groups on the top row, sub-pages in the glass panel; ui1: the rail stands at x 0
+        if(b.kind!=1)continue;
+        if(v.ui3){
+            if(b.y0+1>=float(lay.sub_y))++subchips;
+            else ++strip_groups;
+        }else if(b.x0>0)++subchips;
+    }
+    if(v.ui3&&strip_groups!=tops){
+        printf("FAIL %s page %s: %d of %d groups drawn on the top strip\n",layout,su_tab_name(v.tabs[v.tab],false).c_str(),strip_groups,tops);
+        return 5;
+    }
     if(v.ui3&&subs&&subchips!=subs+1){  // ui3: every page of the group one click away on its strip
         printf("FAIL %s page %s: %d of %d group pages drawn on its strip\n",layout,su_tab_name(v.tabs[v.tab],false).c_str(),subchips,subs+1);
         return 5;
