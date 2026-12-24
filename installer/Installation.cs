@@ -10,7 +10,7 @@ namespace Modmee.Setup
 {
     public sealed class Installation
     {
-        public const string Upgrade = "0.8.0";
+        public const string Upgrade = "0.9.9";
         public readonly string Root, Kind, VersionText, LmbRoot;
         public readonly bool CanUpgrade, IsLmb, HasSlots;
         public readonly int SlotCount;

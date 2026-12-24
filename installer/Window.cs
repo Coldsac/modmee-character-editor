@@ -189,6 +189,7 @@ namespace Modmee.Setup
         readonly ComboBox targets = new ComboBox();
         readonly TextBox visePath = new TextBox { ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(28, 32, 44), ForeColor = Theme.White };
         readonly Label statusLabel = new Label();
+        readonly CheckBox chkVise = new CheckBox { Text = "Also update VISE to " + Installation.Upgrade, ForeColor = Theme.White, BackColor = Theme.Card, Enabled = false };
         readonly Label layoutLabel = new Label();
         readonly PillButton btnInstall = new PillButton { Text = "Install / Update", FillColor = Theme.Teal, TextColor = Theme.Ink, BorderColor = Color.Transparent };
         readonly PillButton btnUndo = new PillButton { Text = "Undo", FillColor = Theme.CardHover };
@@ -265,7 +266,7 @@ namespace Modmee.Setup
         Panel BuildInstallPage()
         {
             var p = new Panel();
-            var card1 = new CardPanel { Bounds = new Rectangle(0, 0, 616, 128) };
+            var card1 = new CardPanel { Bounds = new Rectangle(0, 0, 616, 152) };
             var h1 = new Label { Text = "VISE / RUNNER FOLDER", ForeColor = Theme.Dim, BackColor = Theme.Card, Font = new Font("Segoe UI", 8f, FontStyle.Bold), Bounds = new Rectangle(18, 14, 300, 18) };
             visePath.Bounds = new Rectangle(22, 42, 466, 24);
             targets.Bounds = new Rectangle(18, 38, 474, 28);
@@ -278,14 +279,15 @@ namespace Modmee.Setup
                 using (var d = new FolderBrowserDialog { Description = "Select your VISE or runner folder (containing vise_core.dll).", ShowNewFolderButton = false })
                     if (d.ShowDialog(this) == DialogResult.OK) Locate(d.SelectedPath);
             };
-            statusLabel.Bounds = new Rectangle(18, 82, 580, 32);
+            statusLabel.Bounds = new Rectangle(18, 80, 580, 26);
             statusLabel.BackColor = Theme.Card;
             statusLabel.ForeColor = Theme.Dim;
-            card1.Controls.AddRange(new Control[] { h1, visePath, targets, btnBrowseVise, statusLabel });
+            chkVise.Bounds = new Rectangle(20, 112, 576, 26);
+            card1.Controls.AddRange(new Control[] { h1, visePath, targets, btnBrowseVise, statusLabel, chkVise });
 
-            var card2 = new CardPanel { Bounds = new Rectangle(0, 142, 616, 118) };
+            var card2 = new CardPanel { Bounds = new Rectangle(0, 166, 616, 108) };
             var h2 = new Label { Text = "CLEAN INSTALL LAYOUT", ForeColor = Theme.Dim, BackColor = Theme.Card, Font = new Font("Segoe UI", 8f, FontStyle.Bold), Bounds = new Rectangle(18, 14, 300, 18) };
-            layoutLabel.Bounds = new Rectangle(18, 38, 580, 66);
+            layoutLabel.Bounds = new Rectangle(18, 36, 580, 60);
             layoutLabel.BackColor = Theme.Card;
             layoutLabel.ForeColor = Theme.White;
             layoutLabel.Text =
@@ -294,9 +296,9 @@ namespace Modmee.Setup
                 "Existing legacy files are auto-migrated safely on first launch.";
             card2.Controls.AddRange(new Control[] { h2, layoutLabel });
 
-            btnInstall.Bounds = new Rectangle(0, 278, 220, 44);
+            btnInstall.Bounds = new Rectangle(0, 288, 220, 44);
             btnInstall.Click += delegate { RunInstall(false); };
-            btnUndo.Bounds = new Rectangle(234, 278, 130, 44);
+            btnUndo.Bounds = new Rectangle(234, 288, 130, 44);
             btnUndo.Click += delegate { RunInstall(true); };
 
             p.Controls.AddRange(new Control[] { card1, card2, btnInstall, btnUndo });
@@ -395,11 +397,19 @@ namespace Modmee.Setup
             {
                 statusLabel.Text = error;
                 statusLabel.ForeColor = Theme.Gold;
+                chkVise.Enabled = false;
+                chkVise.Checked = false;
+                chkVise.Text = "Also update VISE to " + Installation.Upgrade;
             }
             else if (sel != null)
             {
                 statusLabel.Text = sel.Kind + "  \u00B7  VISE " + sel.VersionText + "  \u00B7  " + sel.Note;
                 statusLabel.ForeColor = Theme.Teal;
+                chkVise.Enabled = !busy && sel.CanUpgrade;
+                chkVise.Checked = sel.CanUpgrade;
+                chkVise.Text = sel.CanUpgrade
+                    ? "Also update VISE from " + sel.VersionText + " to " + Installation.Upgrade + " (bundled)"
+                    : "VISE " + sel.VersionText + " — no runtime update needed";
                 string g = Installation.AutoFindGame(sel.Root);
                 if (g != null && String.IsNullOrEmpty(gamePath.Text)) gamePath.Text = g;
             }
@@ -407,6 +417,9 @@ namespace Modmee.Setup
             {
                 statusLabel.Text = "Select or drop your VISE / runner folder above.";
                 statusLabel.ForeColor = Theme.Dim;
+                chkVise.Enabled = false;
+                chkVise.Checked = false;
+                chkVise.Text = "Also update VISE to " + Installation.Upgrade;
             }
         }
 
@@ -419,10 +432,12 @@ namespace Modmee.Setup
                 var payload = new Payload(Path.Combine(packageDir, "payload"));
                 var tx = new Transaction(payload, sel.Root);
                 var config = restore ? null : LmbConfig.Inspect(new Installation(sel.Root));
+                bool upgradeVise = !restore && sel.CanUpgrade && chkVise.Checked;
                 string prompt = restore
                     ? "Restore the previous files from:\n\n" + lastBackup
                     : "Install Modmee Character Editor 0.42.4 into:\n\n" + sel.Root +
-                      "\n\nmodmee.asi goes to plugins\\; all extra files go to plugins\\Modmee\\.";
+                      "\n\nmodmee.asi goes to plugins\\; all extra files go to plugins\\Modmee\\." +
+                      (upgradeVise ? "\n\nAlso updates VISE from " + sel.VersionText + " to " + Installation.Upgrade + "." : "");
                 if (config != null && !String.IsNullOrEmpty(config.Notice)) prompt += "\n\n" + config.Notice;
                 if (MessageBox.Show(this, prompt, Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
                     return;
@@ -439,7 +454,7 @@ namespace Modmee.Setup
                 }
                 else
                 {
-                    string dir = tx.Install(false, config);
+                    string dir = tx.Install(upgradeVise, config);
                     if (dir != null) lastBackup = dir;
                     result = dir == null ? "Already up to date." : "Installed cleanly! Open F5 in free roam, or switch to the Pictures tab.";
                 }
